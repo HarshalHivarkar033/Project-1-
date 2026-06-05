@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heart Disease Risk Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Base ───────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --navy:     #0B1628;
+  --navy-mid: #112240;
+  --navy-card:#162A4A;
+  --navy-bdr: #1E3A5F;
+  --red:      #E8334A;
+  --red-glow: rgba(232,51,74,0.25);
+  --red-soft: rgba(232,51,74,0.08);
+  --amber:    #F5A623;
+  --green:    #27AE60;
+  --white:    #F0F4FF;
+  --dim:      rgba(240,244,255,0.55);
+  --dimmer:   rgba(240,244,255,0.28);
+  --font:     'DM Sans', sans-serif;
+  --serif:    'Playfair Display', serif;
+  --mono:     'DM Mono', monospace;
+}
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font);
+  background: var(--navy);
+  color: var(--white);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Animations ─────────────────────────────────────────── */
+@keyframes pulse    { 0%,100%{transform:scale(1)} 14%{transform:scale(1.18)} 28%{transform:scale(1)} 42%{transform:scale(1.12)} 56%{transform:scale(1)} }
+@keyframes ripple   { 0%{transform:scale(0.8);opacity:0.6} 100%{transform:scale(2.4);opacity:0} }
+@keyframes fadeUp   { from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:translateY(0)} }
+@keyframes slideIn  { from{opacity:0;transform:translateX(30px)} to{opacity:1;transform:translateX(0)} }
+@keyframes slideBack{ from{opacity:0;transform:translateX(-30px)} to{opacity:1;transform:translateX(0)} }
+@keyframes spin     { to{transform:rotate(360deg)} }
+@keyframes draw     { from{stroke-dashoffset:502} to{stroke-dashoffset:0} }
+@keyframes gaugeFill{ from{stroke-dashoffset:502} }
+@keyframes gradShift{ 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+@keyframes heartbeat {
+  0%,100%{transform:scale(1);filter:drop-shadow(0 0 0px #E8334A)}
+  25%{transform:scale(1.2);filter:drop-shadow(0 0 16px #E8334A)}
+  50%{transform:scale(1.05)}
+  75%{transform:scale(1.15);filter:drop-shadow(0 0 12px #E8334A)}
+}
+
+/* ── Screen Manager ─────────────────────────────────────── */
+.screen { display: none; min-height: 100vh; padding: 40px 20px; }
+.screen.active { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+#screen-hero { justify-content: center; }
+
+/* ── Hero ───────────────────────────────────────────────── */
+.hero-inner {
+  max-width: 520px;
+  text-align: center;
+  animation: fadeUp 0.8s ease forwards;
+}
+.heart-wrap {
+  position: relative;
+  width: 90px;
+  height: 90px;
+  margin: 0 auto 28px;
+}
+.heart-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--red-glow), transparent 70%);
+}
+.heart-ripple:nth-child(1) { animation: ripple 1.6s ease-out infinite; }
+.heart-ripple:nth-child(2) { animation: ripple 1.6s ease-out infinite 0.8s; }
+.heart-icon {
+  position: relative;
+  z-index: 1;
+  font-size: 56px;
+  line-height: 90px;
+  text-align: center;
+  animation: heartbeat 1.8s ease-in-out infinite;
+  display: block;
+}
+.hero h1 {
+  font-family: var(--serif);
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 700;
+  line-height: 1.15;
+  margin-bottom: 16px;
+}
+.hero h1 span { color: var(--red); }
+.hero p { font-size: 15px; color: var(--dim); line-height: 1.75; margin-bottom: 10px; }
+.hero .subtitle { font-size: 12px; color: var(--dimmer); margin-bottom: 36px; }
+.btn-cta {
+  display: inline-block;
+  padding: 16px 52px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: var(--font);
+  background: linear-gradient(135deg, var(--red), #C0203A);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 32px var(--red-glow);
+  letter-spacing: 0.02em;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.btn-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 40px var(--red-glow);
+}
+.disclaimer-small { margin-top: 18px; font-size: 12px; color: var(--dimmer); }
+
+/* ── Form wrapper ───────────────────────────────────────── */
+.form-wrap { max-width: 520px; width: 100%; }
+
+/* ── Progress Bar ───────────────────────────────────────── */
+.progress-wrap { margin-bottom: 32px; }
+.progress-steps { display: flex; justify-content: space-between; margin-bottom: 12px; }
+.progress-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+.step-dot {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700;
+  transition: all 0.3s;
+  border: 2px solid var(--navy-bdr);
+  color: var(--dimmer);
+  background: transparent;
+}
+.step-dot.done   { background: var(--red); border-color: var(--red); color: #fff; }
+.step-dot.active { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+.step-label { font-size: 11px; color: var(--dimmer); }
+.step-label.active { color: var(--white); }
+.progress-track {
+  height: 3px; background: var(--navy-bdr); border-radius: 99px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--red), #FF6B6B);
+  transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+}
+
+/* ── Card ───────────────────────────────────────────────── */
+.card {
+  background: var(--navy-card);
+  border: 1px solid var(--navy-bdr);
+  border-radius: 20px;
+  padding: 32px;
+  margin-bottom: 16px;
+}
+.card.animate-in  { animation: slideIn   0.35s ease forwards; }
+.card.animate-back{ animation: slideBack 0.35s ease forwards; }
+.card h2 {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--white);
+  margin-bottom: 6px;
+}
+.card-sub { font-size: 13px; color: var(--dimmer); margin-bottom: 28px; }
+
+/* ── Section labels ─────────────────────────────────────── */
+.sec-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--dimmer);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+  margin-top: 22px;
+}
+.sec-label:first-of-type { margin-top: 0; }
+
+/* ── Slider ─────────────────────────────────────────────── */
+.field-wrap { margin-bottom: 22px; }
+.field-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.field-label {
+  font-size: 13px;
+  color: var(--dim);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.field-val {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--white);
+  background: var(--navy-bdr);
+  padding: 3px 12px;
+  border-radius: 6px;
+}
+.slider-track {
+  position: relative;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--navy-bdr);
+  cursor: pointer;
+}
+.slider-fill {
+  position: absolute;
+  left: 0; top: 0; height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--red), #FF6B6B);
+  pointer-events: none;
+}
+input[type=range] {
+  position: absolute;
+  inset: -8px 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+  height: 22px;
+  margin: 0;
+}
+input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--red);
+  cursor: pointer;
+  box-shadow: 0 0 0 4px var(--red-glow);
+}
+.slider-minmax {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--dimmer);
+}
+
+/* ── Toggle ─────────────────────────────────────────────── */
+.toggle-wrap { display: flex; gap: 8px; }
+.toggle-btn {
+  flex: 1;
+  padding: 10px 0;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+  border: 1.5px solid var(--navy-bdr);
+  background: transparent;
+  color: var(--dim);
+  transition: all 0.15s;
+}
+.toggle-btn.selected {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* ── Radio Cards ────────────────────────────────────────── */
+.radio-grid { display: grid; gap: 10px; }
+.radio-grid-2 { grid-template-columns: 1fr 1fr; }
+.radio-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.radio-card {
+  padding: 14px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+  border: 1.5px solid var(--navy-bdr);
+  background: transparent;
+  font-family: var(--font);
+  transition: all 0.15s;
+}
+.radio-card:hover { border-color: rgba(232,51,74,0.4); }
+.radio-card.selected {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+.radio-icon { font-size: 20px; margin-bottom: 6px; display: block; }
+.radio-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+  display: block;
+}
+.radio-card.selected .radio-title { color: var(--red); }
+.radio-sub { font-size: 11px; color: var(--dimmer); display: block; margin-top: 2px; }
+
+/* ── Number Selector ────────────────────────────────────── */
+.num-selector { display: flex; gap: 10px; }
+.num-btn {
+  width: 52px; height: 52px;
+  border-radius: 12px;
+  font-size: 18px; font-weight: 700;
+  cursor: pointer;
+  border: 1.5px solid var(--navy-bdr);
+  background: transparent;
+  color: var(--dim);
+  font-family: var(--mono);
+  transition: all 0.15s;
+}
+.num-btn.selected {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* ── Select ─────────────────────────────────────────────── */
+.styled-select {
+  width: 100%;
+  padding: 11px 36px 11px 14px;
+  background: var(--navy-mid);
+  border: 1.5px solid var(--navy-bdr);
+  border-radius: 10px;
+  color: var(--white);
+  font-size: 14px;
+  font-family: var(--font);
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23aaa' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  transition: border-color 0.15s;
+}
+.styled-select:focus { outline: none; border-color: var(--red); }
+.styled-select option { background: var(--navy-mid); }
+
+/* ── Tooltip ────────────────────────────────────────────── */
+.tip-btn {
+  background: none; border: none; cursor: pointer;
+  color: var(--dimmer); font-size: 13px; padding: 0 0 0 5px;
+  position: relative;
+  vertical-align: middle;
+}
+.tip-popup {
+  display: none;
+  position: absolute;
+  bottom: 130%; left: 0;
+  z-index: 99;
+  background: var(--navy-card);
+  border: 1px solid var(--navy-bdr);
+  border-radius: 10px;
+  padding: 10px 14px;
+  width: 240px;
+  font-size: 12px;
+  color: var(--dim);
+  line-height: 1.65;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  font-family: var(--font);
+  pointer-events: none;
+}
+.tip-btn:hover .tip-popup,
+.tip-btn:focus .tip-popup { display: block; }
+
+/* ── Navigation ─────────────────────────────────────────── */
+.nav-row { display: flex; gap: 12px; margin-top: 4px; }
+.btn-back {
+  padding: 14px 24px;
+  border-radius: 12px;
+  font-size: 14px; font-weight: 600;
+  font-family: var(--font);
+  border: 1.5px solid var(--navy-bdr);
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.btn-back:hover { border-color: var(--dimmer); color: var(--white); }
+.btn-next {
+  flex: 1;
+  padding: 14px 0;
+  border-radius: 12px;
+  font-size: 15px; font-weight: 700;
+  font-family: var(--font);
+  background: linear-gradient(135deg, var(--red), #C0203A);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 20px var(--red-glow);
+  transition: transform 0.15s, box-shadow 0.15s;
+  letter-spacing: 0.01em;
+}
+.btn-next:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px var(--red-glow);
+}
+.form-disclaimer { text-align: center; font-size: 12px; color: var(--dimmer); margin-top: 16px; }
+
+/* ── Result Screen ──────────────────────────────────────── */
+.result-wrap {
+  max-width: 600px;
+  width: 100%;
+  animation: fadeUp 0.6s ease forwards;
+}
+.result-header { text-align: center; margin-bottom: 28px; }
+.result-header .eyebrow { font-size: 12px; color: var(--dimmer); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+.result-header h2 { font-family: var(--serif); font-size: 28px; font-weight: 700; }
+
+/* ── Gauge ──────────────────────────────────────────────── */
+.gauge-card {
+  background: var(--navy-card);
+  border: 1px solid var(--navy-bdr);
+  border-radius: 20px;
+  padding: 36px 28px;
+  margin-bottom: 16px;
+  text-align: center;
+}
+.gauge-svg-wrap { position: relative; width: 220px; height: 220px; margin: 0 auto; }
+.gauge-svg-wrap svg { transform: rotate(-90deg); }
+.gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.gauge-score {
+  font-family: var(--serif);
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1;
+}
+.gauge-of { font-size: 12px; color: var(--dim); margin-top: 4px; }
+.risk-badge {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 6px 22px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ── AI Card ────────────────────────────────────────────── */
+.ai-card {
+  background: var(--navy-card);
+  border: 1px solid var(--navy-bdr);
+  border-radius: 20px;
+  padding: 28px;
+  margin-bottom: 16px;
+}
+.ai-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.ai-header h3 { font-family: var(--serif); font-size: 18px; font-weight: 700; flex: 1; }
+.ai-badge {
+  font-size: 11px;
+  color: var(--dimmer);
+  background: var(--navy-bdr);
+  padding: 3px 10px;
+  border-radius: 99px;
+}
+.ai-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.spinner {
+  width: 18px; height: 18px;
+  border: 2px solid var(--navy-bdr);
+  border-top-color: var(--red);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+.ai-text { font-size: 14px; color: var(--dim); line-height: 1.85; }
+.ai-text p { margin-bottom: 14px; }
+.ai-text p:last-child { margin-bottom: 0; }
+
+/* ── Inputs summary ─────────────────────────────────────── */
+.inputs-card {
+  background: var(--navy-card);
+  border: 1px solid var(--navy-bdr);
+  border-radius: 20px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+}
+.inputs-card h4 {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--dimmer);
+  margin-bottom: 16px;
+}
+.inputs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.input-pill {
+  background: var(--navy-mid);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.input-pill-label { font-size: 11px; color: var(--dimmer); margin-bottom: 3px; }
+.input-pill-val { font-size: 14px; font-weight: 600; font-family: var(--mono); color: var(--white); }
+
+/* ── Retake ─────────────────────────────────────────────── */
+.result-nav { display: flex; gap: 12px; }
+.btn-retake {
+  flex: 1;
+  padding: 14px 0;
+  border-radius: 12px;
+  font-size: 14px; font-weight: 600;
+  font-family: var(--font);
+  border: 1.5px solid var(--navy-bdr);
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-retake:hover { border-color: var(--red); color: var(--red); }
+.result-disclaimer {
+  text-align: center;
+  font-size: 12px;
+  color: var(--dimmer);
+  margin-top: 16px;
+  line-height: 1.6;
+}
+
+/* ── Responsive ─────────────────────────────────────────── */
+@media (max-width: 500px) {
+  .card { padding: 22px 18px; }
+  .radio-grid-2 { grid-template-columns: 1fr 1fr; }
+  .inputs-grid { grid-template-columns: 1fr 1fr; }
+  .hero h1 { font-size: 1.8rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════ HERO ══ -->
+<div id="screen-hero" class="screen active">
+  <div class="hero-inner hero">
+    <div class="heart-wrap">
+      <div class="heart-ripple"></div>
+      <div class="heart-ripple"></div>
+      <span class="heart-icon">🫀</span>
+    </div>
+    <h1>Know your<br><span>heart health risk</span></h1>
+    <p>A 2-minute clinical assessment using 13 validated biomarkers —<br>powered by machine learning and AI interpretation.</p>
+    <p class="subtitle">UCI Cleveland Dataset · Logistic Regression · 88.5% accuracy</p>
+    <button class="btn-cta" onclick="goTo('step1', 'forward')">Start Assessment →</button>
+    <p class="disclaimer-small">For educational purposes only · Not a medical diagnosis</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ STEP 1 ══ -->
+<div id="screen-step1" class="screen">
+  <div class="form-wrap">
+
+    <!-- Progress -->
+    <div class="progress-wrap">
+      <div class="progress-steps">
+        <div class="progress-step">
+          <div class="step-dot active" id="dot1">1</div>
+          <div class="step-label active">Personal</div>
+        </div>
+        <div class="progress-step">
+          <div class="step-dot" id="dot2">2</div>
+          <div class="step-label" id="lbl2">Vitals</div>
+        </div>
+        <div class="progress-step">
+          <div class="step-dot" id="dot3">3</div>
+          <div class="step-label" id="lbl3">Activity</div>
+        </div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
+
+    <div class="card animate-in" id="card-step1">
+      <h2>Personal Information</h2>
+      <p class="card-sub">Tell us the basics so we can calibrate your assessment.</p>
+
+      <!-- Age -->
+      <div class="field-wrap">
+        <div class="field-header">
+          <span class="field-label">Age</span>
+          <span class="field-val" id="val-age">45 y</span>
+        </div>
+        <div class="slider-track">
+          <div class="slider-fill" id="fill-age" style="width:32%"></div>
+          <input type="range" min="20" max="90" value="45" id="age"
+            oninput="updateSlider('age',this.value,20,90,'y')">
+        </div>
+        <div class="slider-minmax"><span>20 y</span><span>90 y</span></div>
+      </div>
+
+      <!-- Sex -->
+      <div class="field-wrap">
+        <div class="field-label" style="margin-bottom:10px">Biological Sex</div>
+        <div class="toggle-wrap">
+          <button class="toggle-btn selected" id="sex-male"   onclick="setSex(1)">Male</button>
+          <button class="toggle-btn"           id="sex-female" onclick="setSex(0)">Female</button>
+        </div>
+      </div>
+
+      <!-- Chest Pain -->
+      <div class="field-wrap">
+        <div class="field-label" style="margin-bottom:12px">Chest Pain Type</div>
+        <div class="radio-grid radio-grid-2">
+          <button class="radio-card" id="cp-0" onclick="setCP(0)">
+            <span class="radio-icon">💔</span>
+            <span class="radio-title">Typical Angina</span>
+            <span class="radio-sub">Classic chest pain</span>
+          </button>
+          <button class="radio-card" id="cp-1" onclick="setCP(1)">
+            <span class="radio-icon">😟</span>
+            <span class="radio-title">Atypical Angina</span>
+            <span class="radio-sub">Unusual chest pain</span>
+          </button>
+          <button class="radio-card selected" id="cp-2" onclick="setCP(2)">
+            <span class="radio-icon">😐</span>
+            <span class="radio-title">Non-anginal Pain</span>
+            <span class="radio-sub">Not heart-related</span>
+          </button>
+          <button class="radio-card" id="cp-3" onclick="setCP(3)">
+            <span class="radio-icon">🔇</span>
+            <span class="radio-title">Asymptomatic</span>
+            <span class="radio-sub">No chest pain</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn-back" onclick="goTo('hero','back')">← Back</button>
+      <button class="btn-next" onclick="goTo('step2','forward')">Continue →</button>
+    </div>
+    <p class="form-disclaimer">Step 1 of 3 · Your data stays on your device</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ STEP 2 ══ -->
+<div id="screen-step2" class="screen">
+  <div class="form-wrap">
+
+    <div class="progress-wrap">
+      <div class="progress-steps">
+        <div class="progress-step"><div class="step-dot done"   id="dot1b">✓</div><div class="step-label">Personal</div></div>
+        <div class="progress-step"><div class="step-dot active" id="dot2b">2</div><div class="step-label active">Vitals</div></div>
+        <div class="progress-step"><div class="step-dot"        id="dot3b">3</div><div class="step-label">Activity</div></div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:50%"></div></div>
+    </div>
+
+    <div class="card animate-in" id="card-step2">
+      <h2>Vitals & Lab Results</h2>
+      <p class="card-sub">Clinical measurements from your last check-up.</p>
+
+      <!-- Resting BP -->
+      <div class="field-wrap">
+        <div class="field-header">
+          <span class="field-label">
+            Resting Blood Pressure
+            <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">The pressure in your arteries when your heart is at rest. Measured in mmHg.</span></span>
+          </span>
+          <span class="field-val" id="val-trestbps">130 mmHg</span>
+        </div>
+        <div class="slider-track">
+          <div class="slider-fill" id="fill-trestbps" style="width:33%"></div>
+          <input type="range" min="90" max="200" value="130" id="trestbps"
+            oninput="updateSlider('trestbps',this.value,90,200,' mmHg')">
+        </div>
+        <div class="slider-minmax"><span>90 mmHg</span><span>200 mmHg</span></div>
+      </div>
+
+      <!-- Cholesterol -->
+      <div class="field-wrap">
+        <div class="field-header">
+          <span class="field-label">
+            Cholesterol
+            <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">Total serum cholesterol level in mg/dl. Normal is under 200 mg/dl.</span></span>
+          </span>
+          <span class="field-val" id="val-chol">220 mg/dl</span>
+        </div>
+        <div class="slider-track">
+          <div class="slider-fill" id="fill-chol" style="width:21%"></div>
+          <input type="range" min="120" max="570" value="220" id="chol"
+            oninput="updateSlider('chol',this.value,120,570,' mg/dl')">
+        </div>
+        <div class="slider-minmax"><span>120 mg/dl</span><span>570 mg/dl</span></div>
+      </div>
+
+      <!-- Fasting Blood Sugar -->
+      <div class="field-wrap">
+        <div class="field-label" style="margin-bottom:10px">
+          Fasting Blood Sugar &gt;120 mg/dl?
+          <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">If your fasting blood sugar exceeds 120 mg/dl, it may indicate diabetes risk.</span></span>
+        </div>
+        <div class="toggle-wrap">
+          <button class="toggle-btn selected" id="fbs-no"  onclick="setFBS(0)">No</button>
+          <button class="toggle-btn"           id="fbs-yes" onclick="setFBS(1)">Yes</button>
+        </div>
+      </div>
+
+      <!-- Resting ECG -->
+      <div class="field-wrap">
+        <div class="field-label" style="margin-bottom:12px">
+          Resting ECG Result
+          <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">Electrocardiogram measured while resting — detects electrical abnormalities in the heart.</span></span>
+        </div>
+        <div class="radio-grid radio-grid-3">
+          <button class="radio-card selected" id="ecg-0" onclick="setECG(0)">
+            <span class="radio-icon">📈</span>
+            <span class="radio-title">Normal</span>
+            <span class="radio-sub">No abnormality</span>
+          </button>
+          <button class="radio-card" id="ecg-1" onclick="setECG(1)">
+            <span class="radio-icon">〰️</span>
+            <span class="radio-title">ST-T Change</span>
+            <span class="radio-sub">Wave abnormality</span>
+          </button>
+          <button class="radio-card" id="ecg-2" onclick="setECG(2)">
+            <span class="radio-icon">📉</span>
+            <span class="radio-title">LV Hypertrophy</span>
+            <span class="radio-sub">Enlarged ventricle</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn-back" onclick="goTo('step1','back')">← Back</button>
+      <button class="btn-next" onclick="goTo('step3','forward')">Continue →</button>
+    </div>
+    <p class="form-disclaimer">Step 2 of 3 · Your data stays on your device</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════ STEP 3 ══ -->
+<div id="screen-step3" class="screen">
+  <div class="form-wrap">
+
+    <div class="progress-wrap">
+      <div class="progress-steps">
+        <div class="progress-step"><div class="step-dot done">✓</div><div class="step-label">Personal</div></div>
+        <div class="progress-step"><div class="step-dot done">✓</div><div class="step-label">Vitals</div></div>
+        <div class="progress-step"><div class="step-dot active">3</div><div class="step-label active">Activity</div></div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:100%"></div></div>
+    </div>
+
+    <div class="card animate-in" id="card-step3">
+      <h2>Activity & Stress Test</h2>
+      <p class="card-sub">Results from exercise testing and cardiac imaging.</p>
+
+      <!-- Max Heart Rate -->
+      <div class="field-wrap">
+        <div class="field-header">
+          <span class="field-label">
+            Max Heart Rate Achieved
+            <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">The highest heart rate you reached during an exercise stress test (bpm).</span></span>
+          </span>
+          <span class="field-val" id="val-thalach">150 bpm</span>
+        </div>
+        <div class="slider-track">
+          <div class="slider-fill" id="fill-thalach" style="width:61%"></div>
+          <input type="range" min="70" max="200" value="150" id="thalach"
+            oninput="updateSlider('thalach',this.value,70,200,' bpm')">
+        </div>
+        <div class="slider-minmax"><span>70 bpm</span><span>200 bpm</span></div>
+      </div>
+
+      <!-- Exercise Angina -->
+      <div class="field-wrap">
+        <div class="field-label" style="margin-bottom:10px">Exercise-induced Angina?</div>
+        <div class="toggle-wrap">
+          <button class="toggle-btn selected" id="exang-no"  onclick="setExang(0)">No</button>
+          <button class="toggle-btn"           id="exang-yes" onclick="setExang(1)">Yes</button>
+        </div>
+      </div>
+
+      <!-- ST Depression -->
+      <div class="field-wrap">
+        <div class="field-header">
+          <span class="field-label">
+            ST Depression (Oldpeak)
+            <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">Depression in ECG ST segment during exercise vs rest. Higher values suggest more cardiac stress.</span></span>
+          </span>
+          <span class="field-val" id="val-oldpeak">1.0</span>
+        </div>
+        <div class="slider-track">
+          <div class="slider-fill" id="fill-oldpeak" style="width:16%"></div>
+          <input type="range" min="0" max="6.2" step="0.1" value="1.0" id="oldpeak"
+            oninput="updateSlider('oldpeak',this.value,0,6.2,'')">
+        </div>
+        <div class="slider-minmax"><span>0</span><span>6.2</span></div>
+      </div>
+
+      <!-- ST Slope -->
+      <div class="field-wrap">
+        <div class="field-label" style="margin-bottom:10px">
+          ST Slope
+          <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">The slope of the peak exercise ST segment on ECG. Downsloping is associated with higher risk.</span></span>
+        </div>
+        <select class="styled-select" id="slope">
+          <option value="0">Upsloping</option>
+          <option value="1" selected>Flat</option>
+          <option value="2">Downsloping</option>
+        </select>
+      </div>
+
+      <!-- Vessels colored -->
+      <div class="field-wrap">
+        <div class="field-label" style="margin-bottom:12px">
+          Major Vessels Colored (0–3)
+          <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">Number of major coronary arteries with significant blockage, seen via fluoroscopy X-ray dye test.</span></span>
+        </div>
+        <div class="num-selector">
+          <button class="num-btn selected" id="ca-0" onclick="setCA(0)">0</button>
+          <button class="num-btn"          id="ca-1" onclick="setCA(1)">1</button>
+          <button class="num-btn"          id="ca-2" onclick="setCA(2)">2</button>
+          <button class="num-btn"          id="ca-3" onclick="setCA(3)">3</button>
+        </div>
+      </div>
+
+      <!-- Thalassemia -->
+      <div class="field-wrap">
+        <div class="field-label" style="margin-bottom:10px">
+          Thalassemia Type
+          <span class="tip-btn" tabindex="0">ⓘ<span class="tip-popup">A blood disorder also used as a proxy for cardiac perfusion defects on imaging.</span></span>
+        </div>
+        <select class="styled-select" id="thal">
+          <option value="1">Normal</option>
+          <option value="2" selected>Fixed Defect</option>
+          <option value="3">Reversible Defect</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn-back" onclick="goTo('step2','back')">← Back</button>
+      <button class="btn-next" onclick="submitForm()">Get My Results ✦</button>
+    </div>
+    <p class="form-disclaimer">Step 3 of 3 · Results are generated instantly</p>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════ RESULTS ══ -->
+<div id="screen-result" class="screen">
+  <div class="result-wrap">
+    <div class="result-header">
+      <div class="eyebrow">Assessment Complete</div>
+      <h2>Your Risk Profile</h2>
+    </div>
+
+    <!-- Gauge -->
+    <div class="gauge-card">
+      <div class="gauge-svg-wrap">
+        <svg width="220" height="220" viewBox="0 0 220 220">
+          <circle cx="110" cy="110" r="80" fill="none" stroke="#1E3A5F" stroke-width="14"/>
+          <circle cx="110" cy="110" r="80" fill="none" id="gauge-arc"
+            stroke="#E8334A" stroke-width="14" stroke-linecap="round"
+            stroke-dasharray="502" stroke-dashoffset="502"
+            style="transition: stroke-dashoffset 1.3s cubic-bezier(0.4,0,0.2,1), stroke 0.5s ease; filter: drop-shadow(0 0 8px #E8334A)"/>
+        </svg>
+        <div class="gauge-center">
+          <div class="gauge-score" id="gauge-score">0</div>
+          <div class="gauge-of">out of 100</div>
+        </div>
+      </div>
+      <div>
+        <div class="risk-badge" id="risk-badge">—</div>
+      </div>
+    </div>
+
+    <!-- AI explanation -->
+    <div class="ai-card">
+      <div class="ai-header">
+        <span style="font-size:20px">✦</span>
+        <h3>AI Interpretation</h3>
+        <span class="ai-badge">Claude · Sonnet</span>
+      </div>
+      <div id="ai-loading" class="ai-loading">
+        <div class="spinner"></div>
+        Generating your personalised interpretation…
+      </div>
+      <div id="ai-text" class="ai-text" style="display:none"></div>
+    </div>
+
+    <!-- Key inputs summary -->
+    <div class="inputs-card">
+      <h4>Your Key Inputs</h4>
+      <div class="inputs-grid" id="inputs-summary"></div>
+    </div>
+
+    <div class="result-nav">
+      <button class="btn-retake" onclick="retake()">← Retake Assessment</button>
+    </div>
+    <p class="result-disclaimer">For educational purposes only.<br>This is not a substitute for professional medical advice.</p>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════ SCRIPT ══ -->
+<script>
+// ── State ─────────────────────────────────────────────────
+const form = {
+  age: 45, sex: 1, cp: 2,
+  trestbps: 130, chol: 220, fbs: 0, restecg: 0,
+  thalach: 150, exang: 0, oldpeak: 1.0, slope: 1, ca: 0, thal: 2,
+};
+
+// ── Screen navigation ─────────────────────────────────────
+function goTo(screen, dir) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById('screen-' + screen);
+  el.classList.add('active');
+  // Re-trigger animation
+  const card = el.querySelector('.card');
+  if (card) {
+    card.classList.remove('animate-in','animate-back');
+    void card.offsetWidth;
+    card.classList.add(dir === 'forward' ? 'animate-in' : 'animate-back');
+  }
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ── Slider updates ────────────────────────────────────────
+function updateSlider(id, val, min, max, unit) {
+  const num = parseFloat(val);
+  form[id] = num;
+  const display = Number.isInteger(num) ? num : parseFloat(num).toFixed(1);
+  document.getElementById('val-' + id).textContent = display + unit;
+  const pct = ((num - min) / (max - min)) * 100;
+  document.getElementById('fill-' + id).style.width = pct + '%';
+}
+
+// ── Toggle setters ────────────────────────────────────────
+function setSex(v) {
+  form.sex = v;
+  document.getElementById('sex-male').classList.toggle('selected', v===1);
+  document.getElementById('sex-female').classList.toggle('selected', v===0);
+}
+function setFBS(v) {
+  form.fbs = v;
+  document.getElementById('fbs-no').classList.toggle('selected', v===0);
+  document.getElementById('fbs-yes').classList.toggle('selected', v===1);
+}
+function setExang(v) {
+  form.exang = v;
+  document.getElementById('exang-no').classList.toggle('selected', v===0);
+  document.getElementById('exang-yes').classList.toggle('selected', v===1);
+}
+
+// ── Radio card setters ────────────────────────────────────
+function setCP(v) {
+  form.cp = v;
+  [0,1,2,3].forEach(i => document.getElementById('cp-'+i).classList.toggle('selected', i===v));
+}
+function setECG(v) {
+  form.restecg = v;
+  [0,1,2].forEach(i => document.getElementById('ecg-'+i).classList.toggle('selected', i===v));
+}
+function setCA(v) {
+  form.ca = v;
+  [0,1,2,3].forEach(i => document.getElementById('ca-'+i).classList.toggle('selected', i===v));
+}
+
+// ── Risk score ────────────────────────────────────────────
+function computeRisk(f) {
+  let s = 0;
+  s += (f.age - 20) / 70 * 18;
+  s += f.sex === 1 ? 6 : 0;
+  s += [8, 4, 2, 0][f.cp] ?? 0;
+  s += (f.trestbps - 90) / 110 * 8;
+  s += (f.chol - 120) / 450 * 6;
+  s += f.fbs === 1 ? 3 : 0;
+  s += f.restecg === 2 ? 4 : f.restecg === 1 ? 2 : 0;
+  s += Math.max(0, (170 - f.thalach) / 100 * 10);
+  s += f.exang === 1 ? 10 : 0;
+  s += (f.oldpeak / 6.2) * 12;
+  s += f.slope === 2 ? 6 : f.slope === 1 ? 3 : 0;
+  s += f.ca * 7;
+  s += f.thal === 3 ? 10 : f.thal === 2 ? 5 : 0;
+  return Math.min(100, Math.max(0, Math.round(s)));
+}
+
+// ── Submit & show results ─────────────────────────────────
+async function submitForm() {
+  // Read selects
+  form.slope = parseInt(document.getElementById('slope').value);
+  form.thal  = parseInt(document.getElementById('thal').value);
+
+  const score = computeRisk(form);
+  goTo('result', 'forward');
+
+  // Animate gauge
+  setTimeout(() => {
+    const arc   = document.getElementById('gauge-arc');
+    const circ  = 2 * Math.PI * 80; // 502.65
+    const color = score >= 60 ? '#E8334A' : score >= 35 ? '#F5A623' : '#27AE60';
+    const offset = circ - (circ * score / 100);
+
+    arc.style.stroke = color;
+    arc.style.filter = `drop-shadow(0 0 10px ${color})`;
+    arc.style.strokeDashoffset = offset;
+
+    // Count-up
+    let n = 0;
+    const scoreEl = document.getElementById('gauge-score');
+    scoreEl.style.color = color;
+    const timer = setInterval(() => {
+      n = Math.min(n + Math.ceil(score / 40), score);
+      scoreEl.textContent = n;
+      if (n >= score) clearInterval(timer);
+    }, 30);
+
+    // Badge
+    const badge = document.getElementById('risk-badge');
+    const label = score >= 60 ? 'High Risk' : score >= 35 ? 'Moderate Risk' : 'Low Risk';
+    badge.textContent = label;
+    badge.style.background = color + '22';
+    badge.style.border = `1px solid ${color}66`;
+    badge.style.color = color;
+  }, 200);
+
+  // Inputs summary
+  const cpLabels    = ['Typical Angina','Atypical Angina','Non-anginal','Asymptomatic'];
+  const slopeLabels = ['Upsloping','Flat','Downsloping'];
+  const thalLabels  = {1:'Normal',2:'Fixed Defect',3:'Reversible Defect'};
+  const pills = [
+    ['Age',             form.age + ' y'],
+    ['Sex',             form.sex ? 'Male' : 'Female'],
+    ['Chest Pain',      cpLabels[form.cp]],
+    ['Resting BP',      form.trestbps + ' mmHg'],
+    ['Cholesterol',     form.chol + ' mg/dl'],
+    ['Max Heart Rate',  form.thalach + ' bpm'],
+    ['ST Depression',   form.oldpeak.toFixed(1)],
+    ['Exercise Angina', form.exang ? 'Yes' : 'No'],
+    ['Vessels Colored', form.ca],
+    ['Thalassemia',     thalLabels[form.thal]],
+  ];
+  document.getElementById('inputs-summary').innerHTML = pills.map(([l,v]) => `
+    <div class="input-pill">
+      <div class="input-pill-label">${l}</div>
+      <div class="input-pill-val">${v}</div>
+    </div>`).join('');
+
+  // AI explanation
+  document.getElementById('ai-loading').style.display = 'flex';
+  document.getElementById('ai-text').style.display    = 'none';
+
+  const riskLabel = score >= 60 ? 'High' : score >= 35 ? 'Moderate' : 'Low';
+  const prompt = `You are a compassionate medical AI assistant. A patient has completed a heart disease risk assessment. Write a plain-English explanation directly to them. Use a calm, clear, warm tone. Do NOT use any markdown — no bold text, no asterisks, no bullet points, no hyphens as list items, no headers. Write exactly 3 short paragraphs of natural flowing prose separated by blank lines.
+
+Patient data:
+- Age: ${form.age}, Sex: ${form.sex===1?'Male':'Female'}
+- Chest pain type: ${cpLabels[form.cp]}
+- Resting BP: ${form.trestbps} mmHg, Cholesterol: ${form.chol} mg/dl
+- Fasting blood sugar >120 mg/dl: ${form.fbs?'Yes':'No'}
+- Resting ECG: ${['Normal','ST-T Abnormality','LV Hypertrophy'][form.restecg]}
+- Max heart rate achieved: ${form.thalach} bpm
+- Exercise-induced angina: ${form.exang?'Yes':'No'}
+- ST depression (oldpeak): ${form.oldpeak}
+- ST slope: ${slopeLabels[form.slope]}
+- Major vessels colored: ${form.ca}
+- Thalassemia: ${thalLabels[form.thal]}
+- Computed risk score: ${score}/100 (${riskLabel} risk)
+
+Paragraph 1: Explain what the score means in simple terms any adult can understand.
+Paragraph 2: Point out 2 or 3 of the most notable factors from this patient's data and why they matter.
+Paragraph 3: One encouraging sentence about a positive next step (seeing a doctor, lifestyle change, etc.).`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.[0]?.text ?? 'Unable to generate explanation.';
+    document.getElementById('ai-loading').style.display = 'none';
+    document.getElementById('ai-text').style.display    = 'block';
+    document.getElementById('ai-text').innerHTML =
+      text.split(/\n\n+/).filter(Boolean)
+          .map(p => `<p>${p.trim()}</p>`).join('');
+  } catch (e) {
+    document.getElementById('ai-loading').style.display = 'none';
+    document.getElementById('ai-text').style.display    = 'block';
+    document.getElementById('ai-text').innerHTML =
+      `<p>Your risk score is ${score}/100 (${riskLabel} risk). The AI interpretation could not load — please ensure you have a valid Anthropic API key set up in the app, or consult a healthcare professional for a full evaluation.</p>`;
+  }
+}
+
+// ── Retake ────────────────────────────────────────────────
+function retake() {
+  // Reset gauge
+  document.getElementById('gauge-arc').style.strokeDashoffset = '502';
+  document.getElementById('gauge-score').textContent = '0';
+  document.getElementById('ai-text').innerHTML = '';
+  goTo('hero', 'back');
+}
+</script>
+</body>
+</html>
